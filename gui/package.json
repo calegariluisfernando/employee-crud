@@ -1,0 +1,20 @@
+{
+  "name": "employees-gui",
+  "private": true,
+  "packageManager": "yarn@4.19.0",
+  "engines": {
+    "node": "^24.18.0"
+  },
+  "scripts": {
+    "dev": "vite src --host 0.0.0.0 --strictPort"
+  },
+  "devDependencies": {
+    "vite": "^8.4.5"
+  },
+  "dependencies": {
+    "@popperjs/core": "^2.11.8",
+    "bootstrap": "^5.3.9",
+    "jquery": "^4.1.0",
+    "moment": "^2.31.0"
+  }
+}

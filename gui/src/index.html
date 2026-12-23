@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Funcionários</title>
+    <link rel="stylesheet" href="/vendor/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/employees.css">
+  </head>
+  <body class="bg-body-tertiary" data-api-port="%VITE_API_PORT%">
+    <main class="container-fluid px-3 px-md-4">
+      <header class="d-flex align-items-center justify-content-between">
+        <div class="d-flex align-items-center gap-2">
+          <h1 class="mb-0" id="title" tabindex="-1">Funcionários</h1>
+          <span id="employee-count" class="bg-primary-subtle text-primary-emphasis" aria-live="polite" hidden></span>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-secondary" id="refresh" aria-label="Atualizar lista">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 3v6h-6M3 21v-6h6M3 10a9 9 0 0 1 16-4l2 3M21 14a9 9 0 0 1-16 4l-2-3"/>
+            </svg>
+            <span>Atualizar</span>
+          </button>
+          <button type="button" class="btn btn-primary" id="new-employee" data-bs-toggle="modal" data-bs-target="#employee-editor">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 4v16M4 12h16"/>
+            </svg>
+            Novo funcionário
+          </button>
+        </div>
+      </header>
+
+      <div id="save-success" class="alert alert-success" role="status" hidden></div>
+      <div id="delete-not-found" class="alert alert-warning" role="alert" hidden>O funcionário não foi encontrado. Ele pode já ter sido excluído.</div>
+      <section class="employee-list border rounded-4 bg-body shadow-sm overflow-hidden" aria-labelledby="title">
+        <form id="employee-filters" class="p-3 p-lg-4 border-bottom" role="search" aria-label="Filtrar funcionários">
+          <div class="row g-3 align-items-end">
+            <div class="col-12 col-lg-6">
+              <label for="filter-name" class="form-label">Nome</label>
+              <input id="filter-name" name="name" type="search" class="form-control" placeholder="Buscar por nome ou sobrenome" maxlength="150">
+            </div>
+            <div class="col-6 col-lg-3">
+              <label for="filter-status" class="form-label">Situação</label>
+              <select id="filter-status" name="status" class="form-select">
+                <option value="">Todas</option>
+                <option value="active">Ativos</option>
+                <option value="dismissed">Desligados</option>
+              </select>
+            </div>
+            <div class="col-6 col-lg-3">
+              <label for="filter-period" class="form-label">Fechamento</label>
+              <select id="filter-period" name="closingPeriod" class="form-select">
+                <option value="">Todos</option>
+              </select>
+            </div>
+            <div class="col-6 col-lg-3">
+              <label for="admission-from" class="form-label">Admissão de</label>
+              <input type="date" id="admission-from" name="admissionFrom" max="9999-12-31" class="form-control">
+            </div>
+            <div class="col-6 col-lg-3">
+              <label for="admission-to" class="form-label">Admissão até</label>
+              <input type="date" id="admission-to" name="admissionTo" max="9999-12-31" class="form-control">
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3">
+              <label for="sort-employees" class="form-label">Ordenar por</label>
+              <select id="sort-employees" class="form-select">
+                <option value="admissionDate:asc">Admissão mais antiga</option>
+                <option value="admissionDate:desc">Admissão mais recente</option>
+                <option value="name:asc">Nome de A a Z</option>
+                <option value="name:desc">Nome de Z a A</option>
+              </select>
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3 d-flex gap-2">
+              <button type="submit" class="btn btn-primary flex-fill">Filtrar</button>
+              <button type="button" id="clear-filters" class="btn btn-outline-secondary flex-fill">Limpar</button>
+            </div>
+          </div>
+        </form>
+        <table class="table table-striped align-middle mb-0" aria-labelledby="title" hidden>
+          <thead class="table-light">
+            <tr>
+              <th scope="col" aria-label="Nome"><button type="button" class="btn p-0 fw-semibold text-nowrap" data-sort="name">Nome <span aria-hidden="true">↕</span></button></th>
+              <th scope="col" aria-label="Admissão" aria-sort="ascending"><button type="button" class="btn p-0 fw-semibold text-nowrap" data-sort="admissionDate">Admissão <span aria-hidden="true">↑</span></button></th>
+              <th scope="col">Demissão</th>
+              <th scope="col" class="text-nowrap">Horas por dia</th>
+              <th scope="col">Fechamento</th>
+              <th scope="col" class="actions">Ações</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <nav id="pagination" class="border-top p-3" aria-label="Páginas de funcionários" hidden>
+          <div class="d-flex align-items-center justify-content-between gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="previous-page">Anterior</button>
+            <span id="page-number" class="small text-body-secondary" role="status"></span>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="next-page">Próxima</button>
+          </div>
+        </nav>
+        <div id="loading" class="text-center" role="status">Carregando funcionários…</div>
+        <div id="empty" class="text-center" role="status" hidden>
+          <svg viewBox="0 0 180 136" aria-hidden="true">
+            <use href="/images/empty.svg#folder"></use>
+          </svg>
+          <h2>Nenhum funcionário cadastrado</h2>
+        </div>
+        <div id="error" class="text-center" role="alert" hidden>
+          <p>Não foi possível carregar a lista de funcionários.</p>
+          <button type="button" class="btn btn-outline-secondary" id="retry">Tentar novamente</button>
+        </div>
+      </section>
+    </main>
+
+    <template id="employee-row">
+      <tr>
+        <td class="employee-name" data-label="Nome">
+          <div class="d-flex align-items-center">
+            <span class="initials bg-primary-subtle text-primary-emphasis" aria-hidden="true"></span>
+            <span class="name"></span>
+          </div>
+        </td>
+        <td data-label="Admissão" class="admission"></td>
+        <td data-label="Demissão"><div class="dismissal text-end text-sm-start"></div></td>
+        <td data-label="Horas por dia" class="daily-hours text-nowrap"></td>
+        <td data-label="Fechamento" class="period"></td>
+        <td data-label="Ações" class="actions">
+          <button type="button" class="btn btn-outline-primary btn-sm edit" title="Editar" data-bs-toggle="modal" data-bs-target="#employee-editor">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+              <path d="m3 21 5-1L21 7l-4-4L4 16zM14 6l4 4"/>
+            </svg>
+          </button>
+          <button type="button" class="btn btn-outline-danger btn-sm delete" title="Excluir" data-bs-toggle="modal" data-bs-target="#employee-action">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>
+            </svg>
+          </button>
+        </td>
+      </tr>
+    </template>
+
+    <div class="modal" id="employee-editor" tabindex="-1" data-bs-backdrop="static" aria-labelledby="editor-title" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="employee-form" novalidate>
+          <div class="modal-header">
+            <h2 class="modal-title" id="editor-title" tabindex="-1">Novo funcionário</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+          </div>
+          <div class="modal-body">
+            <p id="form-loading" role="status" hidden>Carregando dados do funcionário…</p>
+            <p id="form-error" class="alert alert-danger" role="alert" hidden></p>
+            <fieldset id="employee-fields">
+              <div class="row g-3">
+                <div class="col-12">
+                  <label class="form-label" for="name">Nome completo</label>
+                  <input type="text" class="form-control" id="name" name="name" aria-describedby="name-error" required>
+                  <div class="invalid-feedback" id="name-error"></div>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label" for="admissionDate">Admissão</label>
+                  <input type="date" class="form-control" id="admissionDate" name="admissionDate" aria-describedby="admissionDate-error" required max="9999-12-31">
+                  <div class="invalid-feedback" id="admissionDate-error"></div>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label" for="dismissalDate">Demissão <span class="fw-normal text-secondary">(opcional)</span></label>
+                  <input type="date" class="form-control" id="dismissalDate" name="dismissalDate" aria-describedby="dismissalDate-error" max="9999-12-31">
+                  <div class="invalid-feedback" id="dismissalDate-error"></div>
+                </div>
+                <output id="worked-days" for="admissionDate dismissalDate" class="col-12 small fw-semibold text-primary-emphasis mt-2" aria-live="polite" hidden></output>
+                <div class="col-sm-6">
+                  <label class="form-label" for="startTime">Início do expediente</label>
+                  <input type="time" class="form-control" id="startTime" name="startTime" aria-describedby="startTime-error" required>
+                  <div class="invalid-feedback" id="startTime-error"></div>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label" for="endTime">Fim do expediente</label>
+                  <input type="time" class="form-control" id="endTime" name="endTime" aria-describedby="endTime-error" required>
+                  <div class="invalid-feedback" id="endTime-error"></div>
+                </div>
+                <output id="worked-hours" for="startTime endTime" class="col-12 small fw-semibold text-primary-emphasis mt-2" aria-live="polite" hidden></output>
+                <div class="col-12">
+                  <label class="form-label" for="closingPeriod">Periodicidade do fechamento</label>
+                  <select class="form-select" id="closingPeriod" name="closingPeriod" aria-describedby="closingPeriod-error" required>
+                    <option value="">Selecione a periodicidade</option>
+                    <option>Mensal</option>
+                    <option>Bimestral</option>
+                    <option>Trimestral</option>
+                    <option>Semestral</option>
+                    <option>Anual</option>
+                  </select>
+                  <div class="invalid-feedback" id="closingPeriod-error"></div>
+                </div>
+              </div>
+            </fieldset>
+            <div id="save-summary" hidden>
+              <p id="save-question">Deseja salvar os dados deste funcionário?</p>
+              <dl class="row g-3 mb-0">
+                <div class="col-12">
+                  <dt class="small text-body-secondary">Nome completo</dt>
+                  <dd class="fs-5 fw-semibold text-break mb-0" id="summary-name"></dd>
+                </div>
+                <div class="col-6">
+                  <dt class="small text-body-secondary">Admissão</dt>
+                  <dd class="mb-0" id="summary-admission"></dd>
+                </div>
+                <div class="col-6">
+                  <dt class="small text-body-secondary">Demissão</dt>
+                  <dd class="mb-0" id="summary-dismissal"></dd>
+                </div>
+                <div class="col-6">
+                  <dt class="small text-body-secondary">Início do expediente</dt>
+                  <dd class="mb-0" id="summary-start"></dd>
+                </div>
+                <div class="col-6">
+                  <dt class="small text-body-secondary">Fim do expediente</dt>
+                  <dd class="mb-0" id="summary-end"></dd>
+                </div>
+                <div class="col-12">
+                  <dt class="small text-body-secondary">Periodicidade do fechamento</dt>
+                  <dd class="mb-0" id="summary-period"></dd>
+                </div>
+              </dl>
+              <div class="mt-3 p-3 rounded bg-body-tertiary small fw-semibold text-primary-emphasis">
+                <div id="summary-days" hidden></div>
+                <div>Horas por dia: <span id="summary-hours"></span></div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer" id="editor-actions">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" class="btn btn-primary" id="save-employee">Revisar dados</button>
+          </div>
+          <div class="modal-footer justify-content-between" id="confirmation-actions" hidden>
+            <button type="button" class="btn btn-primary" id="confirm-save">Confirmar</button>
+            <button type="button" class="btn btn-outline-secondary" id="back-to-form" aria-describedby="save-question">Voltar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="modal" id="employee-action" tabindex="-1" aria-labelledby="action-title" aria-describedby="delete-description" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 class="modal-title fs-5" id="action-title">Excluir funcionário?</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+          </div>
+          <div class="modal-body">
+            <div id="delete-description">
+              <strong class="text-break" id="action-name"></strong>
+              <div>Admissão em <span id="action-admission"></span></div>
+              <p class="text-secondary small text-break" id="action-id"></p>
+              <p class="mb-0">Esta ação não pode ser desfeita.</p>
+            </div>
+            <p class="alert alert-danger mt-3 mb-0" id="delete-error" role="alert" hidden></p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" id="cancel-delete" data-bs-dismiss="modal">Cancelar</button>
+            <button type="button" class="btn btn-danger" id="confirm-delete">Excluir</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="/vendor/jquery.min.js"></script>
+    <script src="/vendor/bootstrap.bundle.min.js"></script>
+    <script src="/vendor/moment.min.js"></script>
+    <script src="/vendor/pt-br.js"></script>
+    <script src="/js/employees.js"></script>
+  </body>
+</html>

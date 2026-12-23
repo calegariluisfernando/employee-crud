@@ -1,0 +1,83 @@
+services:
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile.development
+    init: true
+    stop_grace_period: 15s
+    environment:
+      NODE_ENV: development
+      APP_PORT: 3000
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SHUTDOWN_TIMEOUT_MS: ${SHUTDOWN_TIMEOUT_MS:-10000}
+      DATABASE_URL: mongodb://mongodb:27017/${MONGO_DATABASE:-employees}
+      MONGO_APP_USERNAME: ${MONGO_APP_USERNAME:-employees_api}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Defina MONGO_APP_PASSWORD no .env}
+      DB_POOL_MIN: ${DB_POOL_MIN:-0}
+      DB_POOL_MAX: ${DB_POOL_MAX:-10}
+      DB_MAX_IDLE_TIME_MS: ${DB_MAX_IDLE_TIME_MS:-30000}
+      DB_CONNECT_TIMEOUT_MS: ${DB_CONNECT_TIMEOUT_MS:-5000}
+      DB_SERVER_SELECTION_TIMEOUT_MS: ${DB_SERVER_SELECTION_TIMEOUT_MS:-5000}
+      DB_WAIT_QUEUE_TIMEOUT_MS: ${DB_WAIT_QUEUE_TIMEOUT_MS:-3000}
+      DB_SOCKET_TIMEOUT_MS: ${DB_SOCKET_TIMEOUT_MS:-5000}
+      DB_OPERATION_TIMEOUT_MS: ${DB_OPERATION_TIMEOUT_MS:-5000}
+      DB_RETRY_INTERVAL_MS: ${DB_RETRY_INTERVAL_MS:-2000}
+      CORS_ORIGINS: http://localhost:${GUI_PORT:-5173},http://127.0.0.1:${GUI_PORT:-5173}
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    volumes:
+      - ./api/src:/app/src:ro
+      - ./api/tsconfig.json:/app/tsconfig.json:ro
+    networks: [frontend, backend]
+    depends_on:
+      - mongodb
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/v1/health/ready').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 10s
+      timeout: 8s
+      start_period: 15s
+      retries: 5
+
+  gui:
+    environment:
+      VITE_API_PORT: ${APP_PORT:-3000}
+    build:
+      context: ./gui
+      dockerfile: Dockerfile.development
+    ports:
+      - "127.0.0.1:${GUI_PORT:-5173}:5173"
+    volumes:
+      - ./gui/src:/app/src:ro
+    networks: [frontend]
+
+  mongodb:
+    image: mongo:9.0
+    environment:
+      MONGO_INITDB_DATABASE: ${MONGO_DATABASE:-employees}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Defina MONGO_ROOT_PASSWORD no .env}
+      MONGO_APP_USERNAME: ${MONGO_APP_USERNAME:-employees_api}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Defina MONGO_APP_PASSWORD no .env}
+    volumes:
+      - mongodb_data:/data/db
+      - type: bind
+        source: ./docker/mongodb/init.js
+        target: /docker-entrypoint-initdb.d/init.js
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 }).ok"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+
+networks:
+  frontend:
+  backend:
+    internal: true
+
+volumes:
+  mongodb_data:
