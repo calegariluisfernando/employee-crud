@@ -111,6 +111,9 @@ das classes segue um padrão inspirado no Laravel, que já utilizo há bastante
 tempo. Essa divisão mantém as regras de negócio coesas e facilita ampliar a
 API sem concentrar validação, acesso ao banco e respostas HTTP no controller.
 
+A estrutura inicial da API (bootstrap, exceções, middlewares e configuração)
+partiu um template meu
+
 No cadastro, por exemplo, a requisição `POST /v1/employees` percorre quatro etapas.
 
 1. [EmployeeRequest](api/src/app/Http/Requests/EmployeeRequest.ts) estende
